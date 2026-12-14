@@ -4,18 +4,18 @@ from dotenv import load_dotenv
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import RunnableLambda, RunnablePassthrough
-from langchain_mistralai import ChatMistralAI
+from langchain_openrouter import ChatOpenRouter
 from pydantic import SecretStr
 
 load_dotenv()
 
-mistral_api_key = os.getenv("MISTRAL_API_KEY") or ""
+OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY") or ""
 
 
 def get_llm():
-    return ChatMistralAI(
-        model_name="mistral-small-latest",
-        api_key=SecretStr(mistral_api_key),
+    return ChatOpenRouter(
+        model="nvidia/nemotron-3-ultra-550b-a55b:free",
+        api_key=SecretStr(OPENROUTER_API_KEY),
         temperature=0.2,
     )
 
