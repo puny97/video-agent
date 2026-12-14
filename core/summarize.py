@@ -1,11 +1,14 @@
 import os
 
+from dotenv import load_dotenv
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import RunnableLambda, RunnablePassthrough
 from langchain_mistralai import ChatMistralAI
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from pydantic import SecretStr
+
+load_dotenv()
 
 mistral_api_key = os.getenv("MISTRAL_API_KEY") or ""
 

@@ -19,6 +19,9 @@ def transcribe_chunk_openai(chunk_path: str, language: str = "en") -> str:
     """
     Transcribes a single chunk using OPENAI
     """
+
+    language = "en" if language.lower().strip() == "english" else language
+
     with open(chunk_path, "rb") as audio_file:
         transcription = openai_client.audio.transcriptions.create(
             model=MODEL_NAME,
