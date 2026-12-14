@@ -5,6 +5,7 @@ from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import RunnableLambda, RunnablePassthrough
 from langchain_openrouter import ChatOpenRouter
+from langchain_text_splitters import RecursiveCharacterTextSplitter
 from pydantic import SecretStr
 
 load_dotenv()
@@ -20,29 +21,81 @@ def get_llm():
     )
 
 
-def build_chain(system_prompt: str):
+def split_transcript(transcript: str) -> list:
+    splitter = RecursiveCharacterTextSplitter(
+        chunk_size=3000,
+        chunk_overlap=200,
+    )
+
+    return splitter.split_text(transcript)
+
+
+def build_chain(system_prompt: str, transcript: str):
     llm = get_llm()
 
-    return (
+    map_prompt = ChatPromptTemplate.from_messages(
+        [
+            ("system", "Summarize this portion of a meeting transcript concisely"),
+            ("human", "{text}"),
+        ]
+    )
+
+    map_chain = map_prompt | llm | StrOutputParser()
+
+    chunks = split_transcript(transcript)
+
+    chunk_summaries = [map_chain.invoke({"text": chunk}) for chunk in chunks]
+
+    combined = "\n\n".join(chunk_summaries)
+
+    combined_prompt = ChatPromptTemplate.from_messages(
+        [
+            (
+                "system",
+                "You are an expert meeting summarizer. Combine these partial summaries into one final professional meeting summary in bullet points.",
+            ),
+            ("human", "{text}"),
+        ]
+    )
+
+    combined_chain = (
         RunnablePassthrough()
         | RunnableLambda(lambda x: {"text": x})
-        | ChatPromptTemplate.from_messages(
-            [("system", system_prompt), ("human", "{text}")]
-        )
+        | combined_prompt
         | llm
         | StrOutputParser()
     )
+
+    combined_summary = combined_chain.invoke(combined)
+
+    extraction_prompt = ChatPromptTemplate.from_messages(
+        [
+            ("system", system_prompt),
+            ("human", "{text}"),
+        ]
+    )
+
+    extraction_chain = (
+        RunnablePassthrough()
+        | RunnableLambda(lambda _: {"text": combined_summary})
+        | extraction_prompt
+        | llm
+        | StrOutputParser()
+    )
+
+    return extraction_chain
 
 
 def extract_action_items(transcript: str) -> str:
 
     chain = build_chain(
-        "You are an expert meeting analyst. From the meeting transcript, "
+        system_prompt="You are an expert meeting analyst. From the meeting transcript, "
         "extract all items. For each provide:\n"
         "- Task description\n"
         "- owner (who is responsible)\n"
         "- Deadline (if mentioned, else write 'Not specified')\n\n"
-        "Format as a numbered list. If none found say 'No action items found.' "
+        "Format as a numbered list. If none found say 'No action items found.' ",
+        transcript=transcript,
     )
 
     return chain.invoke(transcript)
@@ -51,9 +104,10 @@ def extract_action_items(transcript: str) -> str:
 def extract_key_decisions(transcript: str) -> str:
 
     chain = build_chain(
-        "You are an expert meeting analyst. From the meeting transcript, "
+        system_prompt="You are an expert meeting analyst. From the meeting transcript, "
         "extract all key decisions made."
-        "Format as a numbered list. If none found say 'No action items found.' "
+        "Format as a numbered list. If none found say 'No action items found.' ",
+        transcript=transcript,
     )
 
     return chain.invoke(transcript)
@@ -62,9 +116,10 @@ def extract_key_decisions(transcript: str) -> str:
 def extract_questions(transcript: str) -> str:
 
     chain = build_chain(
-        "From the meeting transcript, extract all unresolved questions"
+        system_prompt="From the meeting transcript, extract all unresolved questions"
         "or topics needing follow-up."
-        "Format as a numbered list. If none found say 'No action items found.' "
+        "Format as a numbered list. If none found say 'No action items found.' ",
+        transcript=transcript,
     )
 
     return chain.invoke(transcript)

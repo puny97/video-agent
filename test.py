@@ -7,7 +7,7 @@ from core.summarize import generate_title, summarize
 from core.transcriber import transcribe_all
 from utils.audio_processor import process_input
 
-source = "https://www.youtube.com/watch?v=8CGOcXDFyls"
+source = "https://www.youtube.com/watch?v=FjtrS3hzXh0"
 language = "english"
 
 
