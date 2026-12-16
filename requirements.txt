@@ -19,7 +19,7 @@ deep-translator>=1.11.4           # Lightweight translation wrapper (Google back
 
 # ── LLM Orchestration — LangChain LCEL + Mistral ──────────────────────────────
 langchain>=0.2.0
-langchain-core>=0.2.0
+langchain-core==1.9.5
 langchain-community>=0.2.0
 langchain-openrouter        # LangChain wrapper for OpenRouter API
 openrouter==1.3.287                 # Official OpenRoute Python client
@@ -30,6 +30,8 @@ sentence-transformers>=3.0.0      # HuggingFace embedding models
 langchain-huggingface>=0.0.3      # LangChain ↔ HuggingFace embeddings bridge
 huggingface-hub>=0.23.0           # Model downloading from HuggingFace Hub
 tiktoken>=0.7.0                   # Token counting for text splitting
+langchain-openai==1.8.10
+langchain-chroma==1.2.0
 
 # ── Streamlit UI ──────────────────────────────────────────────────────────────
 streamlit>=1.35.0
