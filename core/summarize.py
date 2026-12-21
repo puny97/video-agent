@@ -1,24 +1,9 @@
-import os
-
-from dotenv import load_dotenv
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import RunnableLambda, RunnablePassthrough
-from langchain_openrouter import ChatOpenRouter
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-from pydantic import SecretStr
 
-load_dotenv()
-
-OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY") or ""
-
-
-def get_llm():
-    return ChatOpenRouter(
-        model="nvidia/nemotron-3-ultra-550b-a55b:free",
-        api_key=SecretStr(OPENROUTER_API_KEY),
-        temperature=0.2,
-    )
+from core.llm import get_llm
 
 
 def split_transcript(transcript: str) -> list:
