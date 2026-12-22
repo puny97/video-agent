@@ -13,17 +13,10 @@ settings = get_settings()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    print("Database:", engine.url.database)
-    print("Database host:", engine.url.host)
-
-    print("Registered models:", Base.metadata.tables.keys())
 
     Base.metadata.create_all(bind=engine)
 
-    print(
-        "Created tables:",
-        inspect(engine).get_table_names()
-    )
+    print("Created tables:", inspect(engine).get_table_names())
 
     yield
 
