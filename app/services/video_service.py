@@ -1,35 +1,63 @@
-from uuid import uuid4
+import logging
 
+from fastapi.encoders import jsonable_encoder
+from sqlalchemy.orm import Session
+
+from app.db.database import sessionLocal
+from app.db.models.video import VideoJob
 from app.schemas.video import VideoCreateRequest
 from main import run_pipeline
 
-video_jobs = {}
+logger = logging.getLogger(__name__)
 
 
-def create_video_job(request: VideoCreateRequest):
-    video_id = str(uuid4())
+def create_video_job(db: Session, request: VideoCreateRequest) -> VideoJob:
 
-    video_jobs[video_id] = {
-        "video_id": video_id,
-        "status": "queued",
-        "result": None,
-        "error": None,
-    }
+    job = VideoJob(source=request.source, language=request.language, status="queued")
 
-    return video_id
+    db.add(job)
+    db.commit()
+    db.refresh(job)
+
+    return job
 
 
-def process_video(video_id: str, request: VideoCreateRequest):
-    video_jobs[video_id]["status"] = "processing"
+def get_video_job(db: Session, video_id: str) -> VideoJob | None:
+    return db.get(VideoJob, video_id)
 
-    try:
-        result = run_pipeline(source=request.source, language=request.language)
 
-        result.pop("rag_chain", None)
+def process_video(video_id: str, source: str, language: str):
 
-        video_jobs[video_id]["result"] = result
-        video_jobs[video_id]["status"] = "completed"
+    # Background task gets its own database session.
+    with sessionLocal() as db:
+        job = db.get(VideoJob, video_id)
 
-    except (OSError, RuntimeError, ValueError, TypeError, KeyError) as error:
-        video_jobs[video_id]["status"] = "failed"
-        video_jobs[video_id]["error"] = f"Video processing failed: {error}"
+        if not job:
+            logger.error("Video job %s not found", video_id)
+            return
+
+        job.status = "processing"
+        db.commit()
+
+        try:
+            result = run_pipeline(source=source, language=language)
+
+            # RAG chain cannot be stored as JSON.
+            result.pop("rag_chain", None)
+
+            job.result = jsonable_encoder(result)
+            job.status = "completed"
+            job.error = None
+
+            db.commit()
+
+        except Exception:
+            logger.exception(
+                "Video processing failed for job %s",
+                video_id,
+            )
+
+            job.status = "failed"
+            job.error = "Video processing failed. Check server logs"
+
+            db.commit()

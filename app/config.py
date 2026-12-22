@@ -7,8 +7,8 @@ class Settings(BaseSettings):
     APP_NAME: str = "Video AI Assistant"
     API_V1_PREFIX: str = "/api/v1"
     DEBUG: bool = False
-
     CORS_ORIGINS: list[str] = ["http://localhost:5173"]
+    DATABASE_URL: str
 
     model_config = SettingsConfigDict(
         env_file=".env", env_file_encoding="utf-8", extra="ignore"
@@ -17,4 +17,4 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()
+    return Settings()  # type: ignore[call-arg]

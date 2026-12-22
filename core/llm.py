@@ -7,7 +7,7 @@ from pydantic import SecretStr
 load_dotenv()
 
 OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY") or ""
-OPENROUTER_MODEL = os.getenv("OPENROUTER_MODEL") or "prime-intellect/intellect-4:free"
+OPENROUTER_MODEL = os.getenv("OPENROUTER_MODEL") or "nvidia/nemotron-3.5-super-vl:free"
 
 
 def get_llm():
