@@ -26,81 +26,50 @@ def format_docs(docs):
     return "\n\n".join([doc.page_content for doc in docs])
 
 
-def build_rag_chain(transcript: str):
-    vector_store = build_vector_store(transcript)
-
-    retriever = get_retriever(vector_store, k=4)
-
-    llm = get_llm()
-
+def create_rag_chain(retriever):
     prompt = ChatPromptTemplate.from_messages(
         [
             (
                 "system",
                 """You are an expert meeting assistant. Answer the user's question based ONLY on the meeting transcript context provided below.
-
-            If the answer is not found in the context, say:
-            "I could not find this information in the meeting transcript."
-
-            Always be concise and precise. If quoting someone, mention it clearly.
-
-            context from meeting transcript:
-            {context} """,
-            ),
-            ("human", "{question}"),
-        ]
-    )
-
-    rag_chain = (
-        {
-            "context": retriever | RunnableLambda(format_docs),
-            "question": RunnablePassthrough(),
-        }
-        | prompt
-        | llm
-        | StrOutputParser()
-    )
-
-    return rag_chain
-
-
-def load_rag_chain():
-    vector_store = load_vector_store()
-
-    retriever = get_retriever(vector_store, k=4)
-
-    llm = get_llm()
-
-    prompt = ChatPromptTemplate.from_messages(
-        [
-            (
-                "system",
-                """
-                You are an expert meeting assistant. Answer the user's question based ONLY on the meeting transcript context provided below.
-
+    
                 If the answer is not found in the context, say:
                 "I could not find this information in the meeting transcript."
-
+    
                 Always be concise and precise. If quoting someone, mention it clearly.
-
-                Context from meeting transcript:
-                {context}""",
+    
+                context from meeting transcript:
+                {context} """,
             ),
             ("human", "{question}"),
         ]
     )
 
-    rag_chain = (
+    return (
         {
             "context": retriever | RunnableLambda(format_docs),
             "question": RunnablePassthrough(),
         }
         | prompt
-        | llm
+        | get_llm()
         | StrOutputParser()
     )
 
-    return rag_chain
+
+def build_rag_chain(transcript: str, video_id: str):
+    vector_store = build_vector_store(transcript, video_id)
+
+    retriever = get_retriever(vector_store, video_id, k=4)
+
+    return create_rag_chain(retriever)
+
+
+def load_rag_chain(video_id: str):
+    vector_store = load_vector_store()
+
+    retriever = get_retriever(vector_store, video_id, k=4)
+
+    return create_rag_chain(retriever)
 
 
 def ask_question(rag_chain, question: str) -> str:

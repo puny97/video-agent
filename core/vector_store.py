@@ -12,28 +12,36 @@ def get_embeddings():
     return OpenAIEmbeddings(model="text-embedding-3-small")
 
 
-def build_vector_store(transcript: str) -> PGVector:
+def get_connection_string() -> str:
+    connection = os.getenv("DATABASE_URL") or ""
+
+    if connection.startswith("postgresql://"):
+        connection = connection.replace("postgresql://", "postgresql+psycopg://", 1)
+
+    if not connection:
+        raise ValueError("DATABASE URL is not configured")
+
+    return connection
+
+
+def build_vector_store(transcript: str, video_id: str) -> PGVector:
 
     splitter = RecursiveCharacterTextSplitter(chunk_size=500, chunk_overlap=50)
 
     chunks = splitter.split_text(transcript)
 
     docs = [
-        Document(page_content=chunk, metadata={"chunk_index": i})
+        Document(page_content=chunk, metadata={"chunk_index": i, "video_id": video_id})
         for i, chunk in enumerate(chunks)
     ]
 
     embeddings = get_embeddings()
 
-    connection = os.getenv("DATABASE_URL") or ""
-
-    connection = connection.replace("postgresql://", "postgresql+psycopg://", 1)
-
     vector_store = PGVector.from_documents(
         documents=docs,
         embedding=embeddings,
         collection_name=COLLECTION_NAME,
-        connection=connection,
+        connection=get_connection_string(),
         use_jsonb=True,
     )
 
@@ -43,19 +51,18 @@ def build_vector_store(transcript: str) -> PGVector:
 def load_vector_store() -> PGVector:
     embeddings = get_embeddings()
 
-    connection = os.getenv("DATABASE_URL") or ""
-
-    connection = connection.replace("postgresql://", "postgresql+psycopg://", 1)
-
     vector_store = PGVector(
         embeddings=embeddings,
         collection_name=COLLECTION_NAME,
-        connection=connection,
+        connection=get_connection_string(),
         use_jsonb=True,
     )
 
     return vector_store
 
 
-def get_retriever(vector_store: PGVector, k: int = 4):
-    return vector_store.as_retriever(search_type="similarity", search_kwargs={"k": k})
+def get_retriever(vector_store: PGVector, video_id: str, k: int = 4):
+    return vector_store.as_retriever(
+        search_type="similarity",
+        search_kwargs={"k": k, "filter": {"video_id": video_id}},
+    )

@@ -19,3 +19,13 @@ class VideoStatusResponse(BaseModel):
     status: str
     result: dict[str, Any] | None = None
     error: str | None = None
+
+
+class VideoChatRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=2000)
+
+
+class VideoChatResponse(BaseModel):
+    video_id: str
+    question: str
+    answer: str

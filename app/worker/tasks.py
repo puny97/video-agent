@@ -28,7 +28,9 @@ def process_video_task(video_id: str, source: str, language: str):
         db.commit()
 
         try:
-            result = run_video_pipeline(source=source, language=language)
+            result = run_video_pipeline(
+                source=source, language=language, video_id=video_id
+            )
 
             result.pop("rag_chain", None)
 

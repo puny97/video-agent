@@ -13,7 +13,9 @@ from utils.audio_processor import process_input
 load_dotenv()
 
 
-def run_video_pipeline(source: str, language: str = "english") -> dict:
+def run_video_pipeline(
+    source: str, video_id: str | None = None, language: str = "english"
+) -> dict:
     """
     Execute the complete AI video processing pipeline.
 
@@ -39,7 +41,7 @@ def run_video_pipeline(source: str, language: str = "english") -> dict:
 
     questions = extract_questions(transcript)
 
-    rag_chain = build_rag_chain(transcript)
+    rag_chain = build_rag_chain(transcript, video_id or "")
 
     return {
         "title": title,
