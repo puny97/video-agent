@@ -1,48 +1,9 @@
 from dotenv import load_dotenv
 
-from core.extractor import (
-    extract_action_items,
-    extract_key_decisions,
-    extract_questions,
-)
-from core.rag_engine import ask_question, build_rag_chain
-from core.summarize import generate_title, summarize
-from core.transcriber import transcribe_all
-from utils.audio_processor import process_input
+from app.services.pipeline_service import run_video_pipeline
+from core.rag_engine import ask_question
 
 load_dotenv()
-
-
-def run_pipeline(source: str, language: str = "english") -> dict:
-    print("Starting AI video Assistant")
-
-    chunks = process_input(source)
-
-    transcript = transcribe_all(chunks, language)
-
-    print(f"raw transcription (first 300 characters) {transcript[:300]}")
-
-    title = generate_title(transcript)
-
-    summary = summarize(transcript)
-
-    action_item = extract_action_items(transcript)
-
-    decisions = extract_key_decisions(transcript)
-
-    questions = extract_questions(transcript)
-
-    rag_chain = build_rag_chain(transcript)
-
-    return {
-        "title": title,
-        "transcript": transcript,
-        "summary": summary,
-        "action_items": action_item,
-        "key_decisions": decisions,
-        "open_questions": questions,
-        "rag_chain": rag_chain,
-    }
 
 
 if __name__ == "__main__":
@@ -50,7 +11,7 @@ if __name__ == "__main__":
     source = input("Enter youtube URL or local file path: ").strip()
     language = input("Language (english/hinglish): ").strip() or "english"
 
-    result = run_pipeline(source, language)
+    result = run_video_pipeline(source, language)
 
     print("\n" + "=" * 60)
     print(f"📌 Title: {result['title']}")

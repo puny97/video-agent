@@ -4,8 +4,8 @@ from fastapi.encoders import jsonable_encoder
 
 from app.db.database import sessionLocal
 from app.db.models.video import VideoJob
+from app.services.pipeline_service import run_video_pipeline
 from app.worker.celery_app import celery_app
-from main import run_pipeline
 
 logger = logging.getLogger(__name__)
 
@@ -28,7 +28,7 @@ def process_video_task(video_id: str, source: str, language: str):
         db.commit()
 
         try:
-            result = run_pipeline(source=source, language=language)
+            result = run_video_pipeline(source=source, language=language)
 
             result.pop("rag_chain", None)
 

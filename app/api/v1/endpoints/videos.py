@@ -1,7 +1,7 @@
 import logging
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.db.database import get_db
@@ -17,7 +17,6 @@ router = APIRouter(prefix="/videos", tags=["Videos"])
 @router.post("", response_model=VideoJobResponse, status_code=status.HTTP_202_ACCEPTED)
 def create_video(
     request: VideoCreateRequest,
-    background_tasks: BackgroundTasks,
     db: Annotated[Session, Depends(get_db)],
 ):
 
