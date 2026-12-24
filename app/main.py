@@ -1,29 +1,13 @@
-from contextlib import asynccontextmanager
-
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import inspect
 
 from app.api.v1.router import api_router
 from app.config import get_settings
-from app.db.database import Base, engine
 
 settings = get_settings()
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-
-    Base.metadata.create_all(bind=engine)
-
-    print("Created tables:", inspect(engine).get_table_names())
-
-    yield
-
-
-app = FastAPI(
-    title=settings.APP_NAME, debug=settings.DEBUG, version="1.0.0", lifespan=lifespan
-)
+app = FastAPI(title=settings.APP_NAME, debug=settings.DEBUG, version="1.0.0")
 
 app.add_middleware(
     CORSMiddleware,
