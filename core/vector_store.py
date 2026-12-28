@@ -1,4 +1,5 @@
 import os
+from uuid import NAMESPACE_URL, uuid5
 
 from langchain_core.documents import Document
 from langchain_openai import OpenAIEmbeddings
@@ -24,6 +25,16 @@ def get_connection_string() -> str:
     return connection
 
 
+def generate_chunk_id(video_id: str, chunk_index: int) -> str:
+    """
+    Generate a deterministic UUID for a transcript chunk.
+
+    The same video_id and chunk_index always produce the same UUID.
+    """
+
+    return str(uuid5(NAMESPACE_URL, f"video-agent:{video_id}:{chunk_index}"))
+
+
 def build_vector_store(transcript: str, video_id: str) -> PGVector:
 
     splitter = RecursiveCharacterTextSplitter(chunk_size=500, chunk_overlap=50)
@@ -35,11 +46,14 @@ def build_vector_store(transcript: str, video_id: str) -> PGVector:
         for i, chunk in enumerate(chunks)
     ]
 
+    ids = [generate_chunk_id(video_id, i) for i in range(len(docs))]
+
     embeddings = get_embeddings()
 
     vector_store = PGVector.from_documents(
         documents=docs,
         embedding=embeddings,
+        ids=ids,
         collection_name=COLLECTION_NAME,
         connection=get_connection_string(),
         use_jsonb=True,

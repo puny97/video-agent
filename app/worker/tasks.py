@@ -1,18 +1,19 @@
-
 import logging
 
 from fastapi.encoders import jsonable_encoder
 
 from app.db.database import sessionLocal
 from app.db.models.video import VideoJob
+from app.services.exceptions import PermanentProcessingError, TransientProcessingError
 from app.services.pipeline_service import run_video_pipeline
 from app.worker.celery_app import celery_app
 
 logger = logging.getLogger(__name__)
 
 
-@celery_app.task(name="video_agent.process_video")
+@celery_app.task(bind=True, name="video_agent.process_video", max_retries=3)
 def process_video_task(
+    self,
     video_id: str,
     source: str,
     language: str,
@@ -44,10 +45,71 @@ def process_video_task(
 
         encoded_result = jsonable_encoder(result)
 
-    except Exception:
-        logger.exception("Video processing failed: %s", video_id)
+    except TransientProcessingError as exc:
+        retry_count = self.request.retries
 
-        # 3. Persist failure using a fresh DB session.
+        if retry_count < self.max_retries:
+            countdown = min(2 ** (retry_count + 1), 60)
+
+            logger.warning(
+                "Temporary failure for video %s. Retry %s/%s.",
+                video_id,
+                retry_count + 1,
+                self.max_retries,
+            )
+
+            with sessionLocal() as db:
+                job = db.get(VideoJob, video_id)
+
+                if job:
+                    job.status = "retrying"
+                    job.error = "Temporary processing issue. Retrying."
+                    db.commit()
+
+            raise self.retry(
+                exc=exc,
+                countdown=countdown,
+            )
+
+        # Retry limit reached.
+        logger.error(
+            "Retry limit exhausted for video %s",
+            video_id,
+        )
+
+        with sessionLocal() as db:
+            job = db.get(VideoJob, video_id)
+
+            if job:
+                job.status = "failed"
+                job.error = "Video processing failed after multiple attempts."
+                db.commit()
+
+        raise
+
+    except PermanentProcessingError:
+        logger.exception(
+            "Permanent processing error for video %s",
+            video_id,
+        )
+
+        with sessionLocal() as db:
+            job = db.get(VideoJob, video_id)
+
+            if job:
+                job.status = "failed"
+                job.error = "Video processing failed due to an invalid request or configuration."
+                db.commit()
+
+        raise
+
+    except Exception:
+        # Unexpected errors are not automatically retried.
+        logger.exception(
+            "Unexpected processing error for video %s",
+            video_id,
+        )
+
         with sessionLocal() as db:
             job = db.get(VideoJob, video_id)
 
@@ -56,18 +118,14 @@ def process_video_task(
                 job.error = "Video processing failed. Check worker logs."
                 db.commit()
 
-        # Let Celery record this task as failed.
         raise
 
-    # 4. Persist successful result using another fresh DB session.
+    # Save successful result.
     with sessionLocal() as db:
         job = db.get(VideoJob, video_id)
 
         if not job:
-            logger.error(
-                "Video job disappeared before result was saved: %s",
-                video_id,
-            )
+            logger.error("Video job disappeared after processing: %s", video_id)
             return
 
         job.result = encoded_result
@@ -76,3 +134,5 @@ def process_video_task(
         db.commit()
 
     logger.info("Video processing completed: %s", video_id)
+
+    return {"video_id": video_id, "status": "completed"}
