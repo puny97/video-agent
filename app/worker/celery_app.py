@@ -1,8 +1,11 @@
 from celery import Celery
 
 from app.config import get_settings
+from app.core.logging_config import configure_logging
 
 settings = get_settings()
+
+configure_logging(settings.LOG_LEVEL)
 
 celery_app = Celery(
     "video_agent", broker=settings.REDIS_URL, include=["app.worker.tasks"]

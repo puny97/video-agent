@@ -2,6 +2,7 @@ import logging
 
 from fastapi.encoders import jsonable_encoder
 
+from app.core.logging_config import log_context
 from app.db.database import sessionLocal
 from app.db.models.video import VideoJob
 from app.services.exceptions import PermanentProcessingError, TransientProcessingError
@@ -11,8 +12,7 @@ from app.worker.celery_app import celery_app
 logger = logging.getLogger(__name__)
 
 
-@celery_app.task(bind=True, name="video_agent.process_video", max_retries=3)
-def process_video_task(
+def _process_video_task(
     self,
     video_id: str,
     source: str,
@@ -136,3 +136,23 @@ def process_video_task(
     logger.info("Video processing completed: %s", video_id)
 
     return {"video_id": video_id, "status": "completed"}
+
+
+@celery_app.task(
+    bind=True,
+    name="video_agent.process_video",
+    max_retries=3,
+)
+def process_video_task(
+    self,
+    video_id: str,
+    source: str,
+    language: str,
+):
+    with log_context(video_id=video_id):
+        return _process_video_task(
+            self,
+            video_id,
+            source,
+            language,
+        )

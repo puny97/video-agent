@@ -4,6 +4,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.core.logging_config import log_context
 from app.db.database import get_db
 from app.schemas.video import (
     VideoChatRequest,
@@ -29,26 +30,29 @@ def create_video(
 
     job = create_video_job(db, request)
 
-    try:
-        process_video_task.delay(job.id, request.source, request.language)
+    with log_context(video_id=job.id):
+        logger.info("Video processing job created")
 
-    except Exception:
-        logger.exception("Failed to enqueue video job: %s", job.id)
+        try:
+            process_video_task.delay(job.id, request.source, request.language)
 
-        job.status = "failed"
-        job.error = "Unable to schedule video processing"
-        db.commit()
+        except Exception:
+            logger.exception("Failed to enqueue video job: %s", job.id)
 
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Video processing service is unavailable",
-        )
+            job.status = "failed"
+            job.error = "Unable to schedule video processing"
+            db.commit()
 
-    return {
-        "video_id": job.id,
-        "status": "queued",
-        "message": "Video processing has been queued",
-    }
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Video processing service is unavailable",
+            )
+
+        return {
+            "video_id": job.id,
+            "status": "queued",
+            "message": "Video processing has been queued",
+        }
 
 
 @router.post("/{video_id}/chat", response_model=VideoChatResponse)
