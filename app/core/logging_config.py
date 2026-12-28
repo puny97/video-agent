@@ -68,6 +68,14 @@ class JSONFormatter(logging.Formatter):
         if video_id:
             log_data["video_id"] = video_id
 
+        for field in (
+            "operation",
+            "duration_seconds",
+            "status",
+        ):
+            if hasattr(record, field):
+                log_data[field] = getattr(record, field)
+
         if record.exc_info:
             log_data["exception"] = self.formatException(record.exc_info)
 
