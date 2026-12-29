@@ -37,7 +37,7 @@ def run_video_pipeline(
         with track_duration("transcription"):
             transcript = transcribe_all(chunks, language)
 
-        print(f"Raw transcription (first 500 characters): {transcript:[500]}")
+        print(f"Raw transcription (first 500 characters): {transcript[:500]}")
 
         with track_duration("title.generation"):
             title = generate_title(transcript)

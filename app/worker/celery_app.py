@@ -18,4 +18,7 @@ celery_app.conf.update(
     timezone="UTC",
     enable_utc=True,
     task_ignore_result=True,
+    worker_hijack_root_logger=False,
 )
+
+from app.worker import monitoring  # noqa: F401

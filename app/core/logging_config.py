@@ -68,10 +68,18 @@ class JSONFormatter(logging.Formatter):
         if video_id:
             log_data["video_id"] = video_id
 
+        # Include approved structured metrics and Celery fields.
         for field in (
             "operation",
             "duration_seconds",
             "status",
+            "task_id",
+            "task_name",
+            "task_status",
+            "retry_count",
+            "queue",
+            "retry_reason",
+            "error",
         ):
             if hasattr(record, field):
                 log_data[field] = getattr(record, field)
