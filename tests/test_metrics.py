@@ -3,7 +3,7 @@ import logging
 
 import pytest
 
-from app.core.logging_config import JSONFormatter
+from app.core.logging_config import JSONFormatter, log_context
 from app.core.metrics import track_duration
 
 
@@ -60,3 +60,70 @@ def test_metrics_are_included_in_json_logs():
     assert log_data["operation"] == "transcription"
     assert log_data["duration_seconds"] == 12.45
     assert log_data["status"] == "success"
+
+
+def test_video_id_is_included_in_json_logs():
+    formatter = JSONFormatter()
+
+    record = logging.LogRecord(
+        name="test",
+        level=logging.INFO,
+        pathname=__file__,
+        lineno=10,
+        msg="Video processing completed",
+        args=(),
+        exc_info=None,
+    )
+
+    with log_context(video_id="video-123"):
+        output = formatter.format(record)
+
+    log_data = json.loads(output)
+
+    assert log_data["video_id"] == "video-123"
+
+
+def test_request_id_is_included_in_json_logs():
+    formatter = JSONFormatter()
+
+    record = logging.LogRecord(
+        name="test",
+        level=logging.INFO,
+        pathname=__file__,
+        lineno=10,
+        msg="Request completed",
+        args=(),
+        exc_info=None,
+    )
+
+    with log_context(request_id="request-123"):
+        output = formatter.format(record)
+
+    log_data = json.loads(output)
+
+    assert log_data["request_id"] == "request-123"
+
+
+def test_log_context_does_not_leak_between_operations():
+    formatter = JSONFormatter()
+
+    record = logging.LogRecord(
+        name="test",
+        level=logging.INFO,
+        pathname=__file__,
+        lineno=10,
+        msg="Test event",
+        args=(),
+        exc_info=None,
+    )
+
+    with log_context(video_id="video-123"):
+        first_output = formatter.format(record)
+
+    second_output = formatter.format(record)
+
+    first_log = json.loads(first_output)
+    second_log = json.loads(second_output)
+
+    assert first_log["video_id"] == "video-123"
+    assert "video_id" not in second_log
