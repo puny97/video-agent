@@ -6,6 +6,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.db.database import Base, get_db
+from app.db.models import User, VideoJob
 from app.main import app
 
 # Set these before importing the application
