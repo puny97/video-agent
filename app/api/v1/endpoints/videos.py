@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core.logging_config import log_context
+from app.core.rate_limit import rate_limit
 from app.db.database import get_db
 from app.schemas.video import (
     VideoChatRequest,
@@ -22,7 +23,12 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/videos", tags=["Videos"])
 
 
-@router.post("", response_model=VideoJobResponse, status_code=status.HTTP_202_ACCEPTED)
+@router.post(
+    "",
+    response_model=VideoJobResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(rate_limit("videos:create", 5, 60))],
+)
 def create_video(
     request: VideoCreateRequest,
     db: Annotated[Session, Depends(get_db)],
@@ -55,7 +61,11 @@ def create_video(
         }
 
 
-@router.post("/{video_id}/chat", response_model=VideoChatResponse)
+@router.post(
+    "/{video_id}/chat",
+    response_model=VideoChatResponse,
+    dependencies=[Depends(rate_limit("videos:chat", 30, 60))],
+)
 def chat_with_video(
     video_id: str, request: VideoChatRequest, db: Annotated[Session, Depends(get_db)]
 ):

@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.api.dependencies import bearer_scheme
 from app.config import get_settings
+from app.core.rate_limit import rate_limit
 from app.core.security import (
     create_access_token,
     create_refresh_token,
@@ -58,7 +59,10 @@ def issue_tokens(db: Session, user: User) -> TokenResponse:
 
 
 @router.post(
-    "/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED
+    "/register",
+    response_model=UserResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(rate_limit("auth:register", 3, 60))],
 )
 def register(request: UserRegisterRequest, db: Annotated[Session, Depends(get_db)]):
     email = str(request.email).lower()
@@ -88,7 +92,11 @@ def register(request: UserRegisterRequest, db: Annotated[Session, Depends(get_db
     return user
 
 
-@router.post("/login", response_model=TokenResponse)
+@router.post(
+    "/login",
+    response_model=TokenResponse,
+    dependencies=[Depends(rate_limit("auth:login", 5, 60))],
+)
 def login(request: LoginRequest, db: Annotated[Session, Depends(get_db)]):
 
     email = str(request.email).lower()
@@ -114,7 +122,11 @@ def login(request: LoginRequest, db: Annotated[Session, Depends(get_db)]):
     return tokens
 
 
-@router.post("/refresh", response_model=TokenResponse)
+@router.post(
+    "/refresh",
+    response_model=TokenResponse,
+    dependencies=[Depends(rate_limit("auth:refresh", 10, 60))],
+)
 def refresh(request: RefreshRequest, db: Annotated[Session, Depends(get_db)]):
     try:
         payload = decode_refresh_token(request.refresh_token)
@@ -169,7 +181,11 @@ def refresh(request: RefreshRequest, db: Annotated[Session, Depends(get_db)]):
     return tokens
 
 
-@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+@router.post(
+    "/logout",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(rate_limit("auth:logout", 10, 60))],
+)
 def logout(
     request: LogoutRequest,
     db: Annotated[Session, Depends(get_db)],
