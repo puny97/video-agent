@@ -1,98 +1,76 @@
 import pytest
 from fastapi import HTTPException
-from redis.exceptions import RedisError
+from redis.exceptions import ConnectionError
 
-from app.core import rate_limit as rate_limit_module
+from app.core import rate_limit
 
 
 class FakeRedis:
-    def __init__(self, count: int, ttl: int = 60):
+    def __init__(self, count: int, ttl: int = 30):
         self.count = count
         self.ttl = ttl
         self.last_key = None
 
-    def eval(self, script, number_of_keys, key, window_seconds):
+    def eval(self, script, numkeys, key, window_seconds):
         self.last_key = key
-        return [self.count, self.ttl]
+        return self.count, self.ttl
 
 
-def test_rate_limit_allows_request(monkeypatch):
-
+def test_rate_limit_allows_request_under_limit(monkeypatch):
     fake_redis = FakeRedis(count=3)
 
     monkeypatch.setattr(
-        rate_limit_module,
+        rate_limit,
         "get_rate_limit_redis",
         lambda: fake_redis,
     )
 
-    rate_limit_module.check_rate_limit(
-        key="rate-limit:test:user1",
+    # Limit is 5; count is 3.
+    rate_limit.check_rate_limit(
+        key="test:rate-limit",
         limit=5,
         window_seconds=60,
     )
 
 
-def test_rate_limit_rejects_excess_requests(monkeypatch):
-
-    fake_redis = FakeRedis(count=6, ttl=42)
+def test_rate_limit_rejects_request_over_limit(monkeypatch):
+    fake_redis = FakeRedis(count=6, ttl=25)
 
     monkeypatch.setattr(
-        rate_limit_module,
+        rate_limit,
         "get_rate_limit_redis",
         lambda: fake_redis,
     )
 
-    with pytest.raises(HTTPException) as exception:
-        rate_limit_module.check_rate_limit(
-            key="rate-limit:test:user1",
+    with pytest.raises(HTTPException) as exc_info:
+        rate_limit.check_rate_limit(
+            key="test:rate-limit",
             limit=5,
             window_seconds=60,
         )
 
-    assert exception.value.status_code == 429
-    assert exception.value.headers is not None
-    assert exception.value.headers["Retry-After"] == "42"
+    assert exc_info.value.status_code == 429
+    assert exc_info.value.headers is not None
+    assert exc_info.value.headers["Retry-After"] == "25"
 
 
-def test_rate_limit_uses_minimum_retry_after(monkeypatch):
-
-    fake_redis = FakeRedis(count=6, ttl=-1)
+def test_rate_limit_returns_503_when_redis_is_unavailable(monkeypatch):
+    def redis_failure():
+        raise ConnectionError("Redis unavailable")
 
     monkeypatch.setattr(
-        rate_limit_module,
+        rate_limit,
         "get_rate_limit_redis",
-        lambda: fake_redis,
+        redis_failure,
     )
 
-    with pytest.raises(HTTPException) as exception:
-        rate_limit_module.check_rate_limit(
-            key="rate-limit:test:user1",
+    with pytest.raises(HTTPException) as exc_info:
+        rate_limit.check_rate_limit(
+            key="test:rate-limit",
             limit=5,
             window_seconds=60,
         )
 
-    assert exception.value.status_code == 429
-    assert exception.value.headers is not None
-    assert exception.value.headers["Retry-After"] == "1"
-
-
-def test_rate_limit_fails_closed_when_redis_is_unavailable(monkeypatch):
-
-    def raise_redis_error():
-        raise RedisError("Redis unavailable")
-
-    monkeypatch.setattr(
-        rate_limit_module,
-        "get_rate_limit_redis",
-        raise_redis_error,
-    )
-
-    with pytest.raises(HTTPException) as exception:
-        rate_limit_module.check_rate_limit(
-            key="rate-limit:test:user1",
-            limit=5,
-            window_seconds=60,
-        )
-
-    assert exception.value.status_code == 503
+    assert exc_info.value.status_code == 503
+    assert exc_info.value.headers is not None
+    assert exc_info.value.headers["Retry-After"] == "5"

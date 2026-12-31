@@ -263,3 +263,54 @@ def test_chat_with_unknown_video(client):
     )
 
     assert response.status_code == 404
+
+
+def test_create_video_rejects_non_youtube_url(client):
+    tokens = register_and_login(client, "invalid-url@example.com")
+
+    response = client.post(
+        "/api/v1/videos",
+        json={
+            "source": "https://example.com/video",
+            "language": "english",
+        },
+        headers=auth_headers(tokens["access_token"]),
+    )
+
+    assert response.status_code == 422
+
+
+def test_create_video_rejects_invalid_youtube_video_id(client):
+    tokens = register_and_login(client, "invalid-id@example.com")
+
+    response = client.post(
+        "/api/v1/videos",
+        json={
+            "source": "https://youtube.com/watch?v=example",
+            "language": "english",
+        },
+        headers=auth_headers(tokens["access_token"]),
+    )
+
+    assert response.status_code == 422
+
+
+def test_chat_rejects_empty_question(client):
+    tokens = register_and_login(client, "empty-question@example.com")
+
+    response = client.post(
+        "/api/v1/videos/some-video-id/chat",
+        json={"question": "   "},
+        headers=auth_headers(tokens["access_token"]),
+    )
+
+    assert response.status_code == 422
+
+
+def test_chat_requires_authentication(client):
+    response = client.post(
+        "/api/v1/videos/some-video-id/chat",
+        json={"question": "What is this video about?"},
+    )
+
+    assert response.status_code == 401

@@ -6,6 +6,7 @@ from fastapi.security import (
     HTTPAuthorizationCredentials,
     HTTPBearer,
 )
+from redis.exceptions import RedisError
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
@@ -48,6 +49,13 @@ def get_current_user(
 
     except jwt.InvalidTokenError:
         raise credentials_exception
+
+    except RedisError:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Authentication service is temporarily unavailable",
+            headers={"Retry-After": "5"},
+        )
 
     user = db.get(User, user_id)
 
