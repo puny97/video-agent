@@ -1,10 +1,12 @@
 import os
 
-from app.db.models.user import User
-
 # Set test environment before importing application modules.
 os.environ["DATABASE_URL"] = "sqlite+pysqlite:///:memory:"
 os.environ.setdefault("REDIS_URL", "redis://localhost:6379/15")
+os.environ["JWT_SECRET_KEY"] = (
+    "4a6da6a8d5359614ad9b886027e97bc55c549fd3bddd0e2bd98eeae7e1a9d63c"
+)
+os.environ["JWT_ALGORITHM"] = "HS256"
 
 import pytest
 from fastapi.testclient import TestClient
@@ -15,6 +17,7 @@ from sqlalchemy.pool import StaticPool
 from app.api.dependencies import get_db
 from app.core.rate_limit import check_rate_limit
 from app.db.database import Base
+from app.db.models.user import User
 from app.main import app
 
 

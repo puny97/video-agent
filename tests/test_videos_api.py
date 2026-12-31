@@ -40,7 +40,7 @@ def test_create_video_requires_authentication(client):
     response = client.post(
         "/api/v1/videos",
         json={
-            "source": "https://youtube.com/watch?v=example",
+            "source": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             "language": "english",
         },
     )
@@ -65,7 +65,7 @@ def test_create_video_queues_job(
     response = client.post(
         "/api/v1/videos",
         json={
-            "source": "https://youtube.com/watch?v=example",
+            "source": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             "language": "english",
         },
         headers=auth_headers(tokens["access_token"]),
@@ -108,7 +108,7 @@ def test_create_video_when_queue_unavailable(
     response = client.post(
         "/api/v1/videos",
         json={
-            "source": "https://youtube.com/watch?v=example",
+            "source": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             "language": "english",
         },
         headers=auth_headers(tokens["access_token"]),
