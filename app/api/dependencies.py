@@ -2,21 +2,25 @@ from typing import Annotated
 
 import jwt
 from fastapi import Depends, HTTPException, status
-from fastapi.security import OAuth2PasswordBearer
+from fastapi.security import (
+    HTTPAuthorizationCredentials,
+    HTTPBearer,
+)
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.core.security import decode_access_token
 from app.db.database import get_db
 from app.db.models.user import User
+from core.token_store import is_access_token_revoked
 
 settings = get_settings
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
+bearer_scheme = HTTPBearer()
 
 
 def get_current_user(
-    token: Annotated[str, Depends(oauth2_scheme)],
+    credentials: Annotated[HTTPAuthorizationCredentials, Depends(bearer_scheme)],
     db: Annotated[Session, Depends(get_db)],
 ) -> User:
 
@@ -26,11 +30,18 @@ def get_current_user(
         headers={"WWW-Authenticate": "Bearer"},
     )
 
+    token = credentials.credentials
+
     try:
         payload = decode_access_token(token)
-        user_id = payload.get("sub")
 
-        if not user_id:
+        user_id = payload.get("sub")
+        token_id = payload.get("jti")
+
+        if not user_id or not token_id:
+            raise credentials_exception
+
+        if is_access_token_revoked(token_id):
             raise credentials_exception
 
     except jwt.InvalidTokenError:
