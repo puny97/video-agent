@@ -1,5 +1,6 @@
 import logging
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.models.video import VideoJob
@@ -8,9 +9,16 @@ from app.schemas.video import VideoCreateRequest
 logger = logging.getLogger(__name__)
 
 
-def create_video_job(db: Session, request: VideoCreateRequest) -> VideoJob:
+def create_video_job(
+    db: Session, request: VideoCreateRequest, user_id: str
+) -> VideoJob:
 
-    job = VideoJob(source=request.source, language=request.language, status="queued")
+    job = VideoJob(
+        user_id=user_id,
+        source=request.source,
+        language=request.language,
+        status="queued",
+    )
 
     db.add(job)
     db.commit()
@@ -19,5 +27,10 @@ def create_video_job(db: Session, request: VideoCreateRequest) -> VideoJob:
     return job
 
 
-def get_video_job(db: Session, video_id: str) -> VideoJob | None:
-    return db.get(VideoJob, video_id)
+def get_video_job(db: Session, video_id: str, user_id: str) -> VideoJob | None:
+    statement = select(VideoJob).where(
+        VideoJob.id == video_id,
+        VideoJob.user_id == user_id,
+    )
+
+    return db.scalar(statement)

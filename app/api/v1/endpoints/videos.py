@@ -4,9 +4,11 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.api.dependencies import get_current_user
 from app.core.logging_config import log_context
 from app.core.rate_limit import rate_limit
 from app.db.database import get_db
+from app.db.models.user import User
 from app.schemas.video import (
     VideoChatRequest,
     VideoChatResponse,
@@ -22,6 +24,8 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/videos", tags=["Videos"])
 
+CurrentUser = Annotated[User, Depends(get_current_user)]
+
 
 @router.post(
     "",
@@ -32,9 +36,10 @@ router = APIRouter(prefix="/videos", tags=["Videos"])
 def create_video(
     request: VideoCreateRequest,
     db: Annotated[Session, Depends(get_db)],
+    current_user: CurrentUser,
 ):
 
-    job = create_video_job(db, request)
+    job = create_video_job(db, request, current_user.id)
 
     with log_context(video_id=job.id):
         logger.info("Video processing job created")
@@ -67,10 +72,13 @@ def create_video(
     dependencies=[Depends(rate_limit("videos:chat", 30, 60))],
 )
 def chat_with_video(
-    video_id: str, request: VideoChatRequest, db: Annotated[Session, Depends(get_db)]
+    video_id: str,
+    request: VideoChatRequest,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: CurrentUser,
 ):
 
-    job = get_video_job(db, video_id)
+    job = get_video_job(db, video_id, current_user.id)
 
     if not job:
         raise HTTPException(status_code=404, detail="Video not found")
@@ -94,10 +102,18 @@ def chat_with_video(
         raise HTTPException(status_code=500, detail="Unable to answer the question")
 
 
-@router.get("/{video_id}/status", response_model=VideoStatusResponse)
-def get_video_status(video_id: str, db: Annotated[Session, Depends(get_db)]):
+@router.get(
+    "/{video_id}/status",
+    response_model=VideoStatusResponse,
+    dependencies=[
+        Depends(rate_limit("videos:status", 60, 60)),
+    ],
+)
+def get_video_status(
+    video_id: str, db: Annotated[Session, Depends(get_db)], current_user: CurrentUser
+):
 
-    job = get_video_job(db, video_id)
+    job = get_video_job(db, video_id, current_user.id)
 
     if not job:
         raise HTTPException(status_code=404, detail="Video job not found")

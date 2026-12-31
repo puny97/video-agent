@@ -1,3 +1,4 @@
+import logging
 from datetime import UTC, datetime
 from typing import Annotated
 
@@ -33,6 +34,8 @@ from app.schemas.auth import (
     UserResponse,
 )
 from core.token_store import revoke_access_token
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -230,23 +233,47 @@ def logout(
             detail="Tokens do not belong to the same user",
         )
 
-    # Revoke access token in Redis
-    remaining_seconds = int(expires_at - datetime.now(UTC).timestamp())
-
-    if remaining_seconds > 0:
-        revoke_access_token(access_token_id, remaining_seconds)
-
-    # Revoke refresh token in PostgreSQL
+    # Revoke refresh token in PostgreSQL first.
     token_hash = hash_refresh_token(request.refresh_token)
+    now = datetime.now(UTC)
 
-    db.execute(
+    result = db.execute(
         update(RefreshToken)
         .where(
             RefreshToken.token_hash == token_hash,
             RefreshToken.user_id == user_id,
             RefreshToken.revoked_at.is_(None),
+            RefreshToken.expires_at > now,
         )
-        .values(revoked_at=datetime.now(UTC))
+        .values(revoked_at=now)
+        .returning(RefreshToken.id)
     )
+
+    if result.scalar_one_or_none() is None:
+        db.rollback()
+
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Refresh token is invalid or has already been revoked",
+        )
+
+    # Revoke access token in Redis.
+    remaining_seconds = int(expires_at - datetime.now(UTC).timestamp())
+
+    try:
+        if remaining_seconds > 0:
+            revoke_access_token(
+                access_token_id,
+                remaining_seconds,
+            )
+
+    except Exception:
+        db.rollback()
+        logger.exception("Failed to revoke access token")
+
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Unable to complete logout. Please try again.",
+        )
 
     db.commit()

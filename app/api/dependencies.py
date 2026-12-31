@@ -16,7 +16,7 @@ from core.token_store import is_access_token_revoked
 
 settings = get_settings
 
-bearer_scheme = HTTPBearer()
+bearer_scheme = HTTPBearer(auto_error=False)
 
 
 def get_current_user(
@@ -30,15 +30,17 @@ def get_current_user(
         headers={"WWW-Authenticate": "Bearer"},
     )
 
-    token = credentials.credentials
+    if credentials is None:
+        raise credentials_exception
 
     try:
-        payload = decode_access_token(token)
+        payload = decode_access_token(credentials.credentials)
 
         user_id = payload.get("sub")
         token_id = payload.get("jti")
+        token_type = payload.get("type")
 
-        if not user_id or not token_id:
+        if not user_id or not token_id or token_type != "access":
             raise credentials_exception
 
         if is_access_token_revoked(token_id):
