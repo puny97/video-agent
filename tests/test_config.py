@@ -22,6 +22,7 @@ def test_development_settings_are_valid():
     assert settings.APP_ENV == "development"
     assert settings.DEBUG is False
     assert settings.ACCESS_TOKEN_EXPIRE_MINUTES == 15
+    assert settings.CORS_ORIGINS == ["http://localhost:3000"]
 
 
 def test_production_settings_are_valid():
