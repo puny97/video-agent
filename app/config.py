@@ -14,7 +14,7 @@ class Settings(BaseSettings):
 
     DEBUG: bool = False
 
-    CORS_ORIGINS: list[str] = ["http://localhost:5173"]
+    CORS_ORIGINS: list[str] = ["http://localhost:3000"]
 
     TRUSTED_HOSTS: list[str] = [
         "localhost",
